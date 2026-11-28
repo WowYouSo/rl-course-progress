@@ -1,0 +1,23 @@
+# Everything listed here is recreated by the plugin for each course version, so it
+# always comes from the freshly created project and never from this repository.
+
+# IDE state (includes the plugin's own database) and the environment
+.idea/
+.venv/
+
+# The teacher's hidden files and binary test data
+.task.ipynb
+/source/.code/
+tests/
+*.npz
+
+# Caches and local artefacts
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+mlflow_logs/
+mlruns/
+*.zip
+.DS_Store

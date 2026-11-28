@@ -1,0 +1,4 @@
+# Merged by course_sync.py (see `configure` there):
+# notebooks cell by cell, task-info.yaml as the teacher's structure plus my progress.
+*.ipynb         merge=notebook
+task-info.yaml  merge=task-info

@@ -72,6 +72,9 @@ def configure(cwd):
     exclude = Path(cwd, git_out("rev-parse", "--git-path", "info/exclude", cwd=cwd))
     exclude.parent.mkdir(exist_ok=True)
     exclude.write_text(git_out("show", f"{MAIN}:.gitignore", cwd=cwd) + "\n")
+    # Notebooks with outputs make pushes of tens of MB; with git's default buffer GitHub
+    # answers such a push over https with "HTTP 408".
+    git("config", "http.postBuffer", "157286400", cwd=cwd)
     git("config", "merge.notebook.name", "cell by cell notebook merge", cwd=cwd)
     git("config", "merge.notebook.driver",
         "python3 course_sync.py merge-notebook %O %A %B %P", cwd=cwd)

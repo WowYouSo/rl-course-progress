@@ -54,8 +54,11 @@ def sample_action(logits, T=1.0):
     """
     ## YOUR CODE HERE
     # Implement the sampling procedure below
-    action = 0
-    return action
+    logits = torch.as_tensor(logits).detach().to("cpu", torch.float64)
+    if T <= 0:
+        return int(torch.argmax(logits))
+    probs = nn.functional.softmax(logits / T, dim=0)
+    return int(torch.multinomial(probs, 1).item())
 
 
 def accuracy(policy, inputs, actions, batch_size=2048):

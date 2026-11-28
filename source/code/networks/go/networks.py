@@ -46,7 +46,12 @@ class ConvNet(nn.Module):
         # Placeholder until the layers are written (then delete it): one linear layer,
         # the same for every point, from the label of the point to its logit. It trains,
         # but it cannot play Go.
-        self.placeholder = nn.Linear(1, 1)
+        self.embedder = nn.Embedding(num_embeddings=in_channels, embedding_dim=mid_channels)
+        self.feature_embedder = nn.Conv2d(2, mid_channels, kernel_size=1, bias=False)
+        nn.init.zeros_(self.feature_embedder.weight)
+        self.body = source.code.networks.core.modules.ResNet([mid_channels], **kwargs)
+        self.move_head = nn.Linear(mid_channels, 1)
+        self.pass_head = nn.Linear(mid_channels, 1)
 
     def __call__(self, signal):
         """Compute the logits of all actions for a batch of boards.
@@ -76,9 +81,21 @@ class ConvNet(nn.Module):
         ## Code the forward pass of the network
         # Placeholder until the forward pass is written (then delete it): the placeholder
         # layer on the label of every point; the pass gets the mean of their logits.
+        input_device = signal.device
+        signal = signal.to(self.embedder.weight.device)
+        planes = signal[:, 1:] if signal.ndim == 4 else None
         board = signal[:, 0] if signal.ndim == 4 else signal
-        points = self.placeholder(board.flatten(start_dim=1).float()[..., None])[..., 0]
-        return torch.cat([points, points.mean(dim=1, keepdim=True)], dim=1)
+        features = self.embedder(board.long())
+        features = features.transpose(1, 3).contiguous()
+        if planes is not None:
+            # the body works on the transposed board, so the planes are transposed as well
+            features = features + self.feature_embedder(planes.transpose(2, 3))
+        features = self.body(features)
+        features = features.transpose(1, 3)
+        points = self.move_head(features).flatten(1)
+        passing = self.pass_head(features.mean(dim=(1, 2)))
+        # points = self.placeholder(signal.flatten(start_dim=1).float()[..., None])[..., 0]
+        return torch.cat([points, passing], dim=1).to(input_device)
 
 
 class ValueNet(nn.Module):

@@ -63,5 +63,11 @@ def choose_action(policy, map_view, feature_vector, T=0):
         Index of the chosen action.
     """
     ## YOUR CODE HERE
-    action = 0
+    obs = encode_observation(torch.as_tensor(map_view)[None], torch.as_tensor(feature_vector)[None])
+    param = next(policy.parameters(), None)
+    if param is not None:
+        obs = obs.to(param.device)
+    with torch.no_grad():
+        logits = policy(obs)[0]
+    action = rl.utils.sample_action(logits, T=T)
     return action

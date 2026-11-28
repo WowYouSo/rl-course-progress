@@ -48,5 +48,11 @@ def choose_action(policy, board, T=0):
         Index of the chosen action.
     """
     ## YOUR CODE HERE
-    action = 0
+    device = next(policy.parameters(), None).device if next(policy.parameters(), None) is not None else torch.device("cpu")
+    with torch.no_grad():
+        logits = policy(encode_observations([board]).to(device))[0]
+    legal = torch.as_tensor(go_env.legal_mask(board), dtype=torch.bool)
+    logits = logits.masked_fill(~legal.to(logits.device), -np.inf)
+    logits = logits.detach().cpu().double()
+    action = rl.utils.sample_action(logits, T=T)
     return action

@@ -104,7 +104,22 @@ def train_imitation_learning(
                 break
             indices = order[start:start + batch_size]
             # Placeholder until the step is written: no loss.
-            loss = torch.full((), float("nan"))
+            device = next(policy.parameters()).device
+            batch = observations[indices]
+            if batch.dtype == torch.float64 and device.type == "mps":
+                batch = batch.float()
+
+            optimizer.zero_grad()
+            policy.train()
+            # logits = policy(observations[indices])
+            logits = policy(batch.to(device))
+            policy.eval()
+            batch_targets = targets[indices].to(logits.device)
+            loss = nn.functional.cross_entropy(logits, batch_targets)
+            loss.backward()
+            nn.utils.clip_grad_norm_(policy.parameters(), clip_norm)
+            optimizer.step()
+            # policy.eval()
             ## YOUR CODE HERE
             total_loss += loss.item() * len(indices)
             num_seen += len(indices)

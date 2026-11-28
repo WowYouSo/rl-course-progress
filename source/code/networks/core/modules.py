@@ -34,14 +34,22 @@ class Residual(nn.Module):
             self,
             block: nn.Module):
         super().__init__()
-        ## YOUR CODE HERE
+        self.block = block
+
+        if getattr(block, "in_channels", None) is None or getattr(block, "out_channels", None) is None or block.in_channels == block.out_channels:
+            self.bypass = nn.Identity()
+        else:
+            self.bypass = nn.Linear(block.in_channels, block.out_channels)
+
         ## Initialize the necessary layers
 
     def __call__(self, x: torch.Tensor) -> torch.Tensor:
         signal = x
+        if isinstance(self.bypass, nn.Linear):
+            signal = self.bypass(x.movedim(1, -1)).movedim(-1, 1)
         ## YOUR CODE HERE
         ## Code the forward pass
-        return signal
+        return self.block(x) + signal
 
 
 class Bottleneck(nn.Module):
@@ -92,6 +100,12 @@ class Bottleneck(nn.Module):
         super().__init__()
         self.in_channels = in_channels
         self.out_channels = out_channels
+        self.mid_channels = int(in_channels * bottleneck)
+        self.layers = nn.Sequential(
+            norm_layer(self.in_channels), linear_layer(self.in_channels, self.mid_channels), activation(),
+            norm_layer(self.mid_channels), linear_layer(self.mid_channels, self.mid_channels, **kwargs), activation(),
+            norm_layer(self.mid_channels), linear_layer(self.mid_channels, self.out_channels),
+        )
         ## YOUR CODE HERE
         ## Initialize the necessary layers
 
@@ -99,7 +113,7 @@ class Bottleneck(nn.Module):
         signal = x
         ## YOUR CODE HERE
         ## Code the forward pass
-        return signal
+        return self.layers(signal)
 
 
 class ResNet(nn.Module):
@@ -138,6 +152,14 @@ class ResNet(nn.Module):
         self.n_channels = n_channels
         self.n_modules = n_modules
 
+        for stage, (channels, count) in enumerate(zip(n_channels, n_modules)):
+            if stage > 0:
+                self.layers.append(Residual(Bottleneck(n_channels[stage - 1], channels, **kwargs)))
+            for _ in range(count):
+                self.layers.append(Residual(Bottleneck(channels, channels, **kwargs)))
+
+
+
         ## YOUR CODE HERE
         # Initialize the necessary layers
 
@@ -145,5 +167,5 @@ class ResNet(nn.Module):
         signal = x
         ## YOUR CODE HERE
         # Code forward pass
-        return signal
+        return self.layers(signal)
 
